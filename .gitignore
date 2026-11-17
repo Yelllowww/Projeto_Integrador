@@ -1,0 +1,42 @@
+# Segredos (chaves do Apify, Dify, Google, SESSION_SECRET)
+.env
+.env.*
+!.env.example
+
+# Dependências
+node_modules/
+
+# Banco local e dados gerados
+*.db
+*.db-journal
+backend/exportacao/
+
+# App mobile (Expo)
+mobile/.expo/
+mobile/dist/
+mobile/web-build/
+mobile/android/
+mobile/ios/
+*.jks
+*.keystore
+*.p12
+*.p8
+*.mobileprovision
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+*.log
+
+# Cloudflare Worker
+worker/.dev.vars
+worker/.wrangler/
+
+# APK/AAB gerados
+builds/
+
+# Config local do Claude Code
+.claude/
+
+# Repo separado (branch gh-pages)
+privacidade-site/
