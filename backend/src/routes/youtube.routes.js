@@ -1,18 +1,17 @@
 const express = require('express');
 const pool = require('../config/db');
-const { rasparCanalYoutube } = require('../services/apifyService');
+const verificarAutenticacao = require('../middlewares/auth');
+const { rasparCanalYoutube, validarUrlCanal, ErroRaspagem } = require('../services/apifyService');
 
 const router = express.Router();
 
-// Antes: app.post('/youtube', ...) dentro do server.js, com a lógica
-// do Apify misturada aqui dentro. Agora a raspagem em si vive em
-// services/apifyService.js e esta rota só orquestra: raspa -> salva -> responde.
-router.post('/youtube', async (req, res) => {
+// Agora exige login (cada raspagem consome crédito do Apify), valida o link,
+// e devolve mensagens amigáveis em vez do erro bruto do Apify.
+router.post('/youtube', verificarAutenticacao, async (req, res) => {
     try {
-        const { url } = req.body;
-        if (!url) return res.status(400).json({ ok: false, erro: "Informe o link do canal." });
+        const url = validarUrlCanal(req.body.url);
 
-        console.log("🕷️ Iniciando raspagem no Apify para:", url);
+        console.log("Iniciando raspagem no Apify para:", url);
         const { channelInfo, videoData } = await rasparCanalYoutube(url);
 
         // Verifica se o canal já existe no banco (lógica upsert)
@@ -27,7 +26,7 @@ router.post('/youtube', async (req, res) => {
             await pool.query(
                 `UPDATE canais_youtube
                  SET titulo_canal = $1, descricao_canal = $2, foto_perfil = $3,
-                     total_inscritos = $4, total_visualizacoes = $5
+                     total_inscritos = $4, total_visualizacoes = $5, data_atualizacao = NOW()
                  WHERE id_canal = $6`,
                 [
                     channelInfo.title,
@@ -42,8 +41,8 @@ router.post('/youtube', async (req, res) => {
         } else {
             const insertCanal = await pool.query(
                 `INSERT INTO canais_youtube
-                    (url_canal, titulo_canal, descricao_canal, foto_perfil, total_inscritos, total_visualizacoes)
-                 VALUES ($1, $2, $3, $4, $5, $6) RETURNING id_canal`,
+                    (url_canal, titulo_canal, descricao_canal, foto_perfil, total_inscritos, total_visualizacoes, data_atualizacao)
+                 VALUES ($1, $2, $3, $4, $5, $6, NOW()) RETURNING id_canal`,
                 [
                     url,
                     channelInfo.title,
@@ -58,17 +57,22 @@ router.post('/youtube', async (req, res) => {
 
         for (const v of videoData) {
             await pool.query(
-                `INSERT INTO videos_youtube (id_canal, titulo_video, visualizacoes, duracao, data_publicacao)
-                 VALUES ($1, $2, $3, $4, $5)`,
+                `INSERT INTO videos_youtube (id_canal, titulo_video, visualizacoes, duracao, data_publicacao, data_criacao)
+                 VALUES ($1, $2, $3, $4, $5, NOW())`,
                 [idCanal, v.title, v.viewCount, v.duration, v.date]
             );
         }
 
-        console.log(`✅ Raspagem concluída e banco de dados atualizado para: ${channelInfo.title}`);
-        res.json({ ok: true, channel: channelInfo, videos: videoData });
+        console.log(`Raspagem concluída e banco atualizado para: ${channelInfo.title}`);
+        // "url" volta padronizada: o frontend usa esse mesmo valor no chat, para casar com o banco
+        res.json({ ok: true, url, channel: channelInfo, videos: videoData });
     } catch (err) {
-        console.error("🚨 ERRO NO SCRAPING/BANCO:", err.message);
-        res.status(500).json({ ok: false, erro: err?.response?.data || err.message || String(err) });
+        if (err instanceof ErroRaspagem) {
+            console.error(`ERRO NA RASPAGEM [${err.codigo}]:`, err.message);
+            return res.status(err.http).json({ ok: false, codigo: err.codigo, erro: err.mensagemUsuario });
+        }
+        console.error("ERRO AO SALVAR NO BANCO:", err.message);
+        res.status(500).json({ ok: false, erro: "A análise terminou, mas não foi possível salvar os dados. Tente novamente." });
     }
 });
 

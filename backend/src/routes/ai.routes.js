@@ -1,35 +1,76 @@
 const express = require('express');
 const pool = require('../config/db');
-const { perguntarSemContexto, perguntarComContexto } = require('../services/difyService');
+const verificarAutenticacao = require('../middlewares/auth');
+const { perguntarSemContexto, perguntarComContexto, ErroDify } = require('../services/difyService');
 
 const router = express.Router();
 
-// Antes: app.post('/pergunta', ...) dentro do server.js, com a chamada
-// ao axios direto aqui. Agora a chamada ao Dify vive em services/difyService.js.
-router.post('/pergunta', async (req, res) => {
-    try {
-        const { pergunta } = req.body;
-        if (!pergunta) {
-            return res.status(400).json({ ok: false, erro: "Campo 'pergunta' é obrigatório" });
-        }
+const MSG_ERRO_IA = "Não foi possível obter a resposta da IA agora. Tente novamente em instantes.";
+const MAX_PERGUNTA = 1000;
 
-        console.log("🚀 Enviando para /pergunta (Chat Genérico)");
-        const resposta = await perguntarSemContexto(pergunta);
-        res.json({ ok: true, resposta });
+function perguntaValida(pergunta) {
+    return typeof pergunta === 'string' && pergunta.trim() && pergunta.length <= MAX_PERGUNTA;
+}
+
+// "conversa_id" (opcional): conversa do histórico que está sendo continuada.
+// Devolve a conversa do usuário, null se não veio id, ou false se o id não é dele.
+async function carregarConversa(conversaId, usuarioId) {
+    if (conversaId === undefined || conversaId === null || conversaId === '') return null;
+    const id = Number(conversaId);
+    if (!Number.isInteger(id) || id <= 0) return false;
+    const { rows } = await pool.query(
+        'SELECT id, dify_conversation_id FROM conversas WHERE id = $1 AND usuario_id = $2',
+        [id, usuarioId]
+    );
+    return rows[0] || false;
+}
+
+// Guarda o id da conversa do Dify na conversa do histórico (primeira resposta,
+// ou quando o Dify teve de abrir uma conversa nova).
+async function lembrarConversaDify(conversa, resposta) {
+    const novoId = resposta && resposta.conversation_id;
+    if (conversa && novoId && novoId !== conversa.dify_conversation_id) {
+        await pool.query('UPDATE conversas SET dify_conversation_id = $1 WHERE id = $2', [novoId, conversa.id]);
+    }
+}
+
+function responderErroIa(res, err, rota) {
+    if (err instanceof ErroDify) {
+        return res.status(err.http).json({ ok: false, codigo: err.codigo, erro: err.mensagemUsuario });
+    }
+    console.error(`ERRO DIFY (${rota}):`, err?.response?.data || err.message);
+    res.status(502).json({ ok: false, erro: MSG_ERRO_IA });
+}
+
+// Exige login (cada pergunta consome o limite do Dify) e não devolve o erro bruto do Dify.
+router.post('/pergunta', verificarAutenticacao, async (req, res) => {
+    try {
+        const { pergunta, conversa_id } = req.body;
+        if (!perguntaValida(pergunta)) {
+            return res.status(400).json({ ok: false, erro: `Informe uma pergunta de até ${MAX_PERGUNTA} caracteres.` });
+        }
+        const conversa = await carregarConversa(conversa_id, req.usuarioId);
+        if (conversa === false) return res.status(404).json({ ok: false, erro: "Conversa não encontrada" });
+
+        const resposta = await perguntarSemContexto(pergunta, {
+            usuarioId: req.usuarioId,
+            conversationId: conversa && conversa.dify_conversation_id,
+        });
+        await lembrarConversaDify(conversa, resposta);
+        res.json({ ok: true, resposta, texto: resposta?.answer || "", conversation_id: resposta?.conversation_id || null });
     } catch (err) {
-        const erroDify = err?.response?.data || err.message;
-        console.error("🚨 ERRO DIFY (/pergunta):", erroDify);
-        res.status(500).json({ ok: false, erro: typeof erroDify === 'object' ? JSON.stringify(erroDify) : erroDify });
+        responderErroIa(res, err, '/pergunta');
     }
 });
 
-// Antes: app.post('/chat-com-link', ...) dentro do server.js.
-router.post('/chat-com-link', async (req, res) => {
+router.post('/chat-com-link', verificarAutenticacao, async (req, res) => {
     try {
-        const { pergunta, link } = req.body;
-        if (!link || !pergunta) {
-            return res.status(400).json({ ok: false, erro: "Campos obrigatórios faltando" });
+        const { pergunta, link, conversa_id } = req.body;
+        if (!link || typeof link !== 'string' || !perguntaValida(pergunta)) {
+            return res.status(400).json({ ok: false, erro: "Informe o link do canal e uma pergunta de até " + MAX_PERGUNTA + " caracteres." });
         }
+        const conversa = await carregarConversa(conversa_id, req.usuarioId);
+        if (conversa === false) return res.status(404).json({ ok: false, erro: "Conversa não encontrada" });
 
         let contextoBanco = "Nenhum dado encontrado no banco.";
         const queryBanco = await pool.query(
@@ -46,12 +87,15 @@ router.post('/chat-com-link', async (req, res) => {
             contextoBanco = JSON.stringify(queryBanco.rows);
         }
 
-        const resposta = await perguntarComContexto(pergunta, link, contextoBanco);
-        res.json({ ok: true, resposta });
+        const resposta = await perguntarComContexto(pergunta, link, contextoBanco, {
+            usuarioId: req.usuarioId,
+            conversationId: conversa && conversa.dify_conversation_id,
+        });
+        await lembrarConversaDify(conversa, resposta);
+        // "resposta" continua com o objeto completo do Dify; "texto" é só a resposta pronta para exibir.
+        res.json({ ok: true, resposta, texto: resposta?.answer || "", conversation_id: resposta?.conversation_id || null });
     } catch (err) {
-        const erroDify = err?.response?.data || err.message;
-        console.error("🚨 ERRO DIFY (/chat-com-link):", erroDify);
-        res.status(500).json({ ok: false, erro: typeof erroDify === 'object' ? JSON.stringify(erroDify) : erroDify });
+        responderErroIa(res, err, '/chat-com-link');
     }
 });
 

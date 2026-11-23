@@ -772,6 +772,13 @@
             background: #f8fafc;
         }
 
+        /* Botão oficial do Google (aparece quando o GOOGLE_CLIENT_ID está configurado) */
+        .google-oficial {
+            display: none;
+            justify-content: center;
+            min-height: 44px;
+        }
+
         .divider {
             display: flex;
             align-items: center;
@@ -926,32 +933,26 @@
         </div>
         <div class="features-grid">
             <div class="feature-card">
-                <div class="feature-icon">📊</div>
                 <h3>Dashboard Completo</h3>
                 <p>Visualize todas as métricas do seu canal em um só lugar. Views, inscritos, engajamento e muito mais.</p>
             </div>
             <div class="feature-card">
-                <div class="feature-icon">🤖</div>
                 <h3>Análise por IA</h3>
                 <p>Faça perguntas sobre seus dados e receba insights personalizados gerados por inteligência artificial.</p>
             </div>
             <div class="feature-card">
-                <div class="feature-icon">📈</div>
                 <h3>Tendências de Crescimento</h3>
                 <p>Acompanhe a evolução do seu canal com gráficos detalhados e previsões de crescimento.</p>
             </div>
             <div class="feature-card">
-                <div class="feature-icon">🎯</div>
                 <h3>Melhores Horários</h3>
                 <p>Descubra quando sua audiência está mais ativa e otimize seus horários de publicação.</p>
             </div>
             <div class="feature-card">
-                <div class="feature-icon">🏆</div>
                 <h3>Top Performers</h3>
                 <p>Identifique seus vídeos de maior sucesso e entenda o que funciona para sua audiência.</p>
             </div>
             <div class="feature-card">
-                <div class="feature-icon">⚡</div>
                 <h3>Análise Rápida</h3>
                 <p>Cole a URL do seu canal e obtenha um relatório completo em segundos. Simples assim.</p>
             </div>
@@ -992,7 +993,7 @@
                 <span>VidWise</span>
             </div>
             <div class="footer-links">
-                <a href="#">Termos de Uso</a><a href="#">Privacidade</a><a href="#">Contato</a><a href="#">Blog</a>
+                <a href="#">Termos de Uso</a><a href="privacidade.html">Privacidade</a><a href="#">Contato</a><a href="#">Blog</a>
             </div>
             <div class="footer-copy">© 2026 VidWise. Todos os direitos reservados.</div>
         </div>
@@ -1015,9 +1016,15 @@
                 <strong>Sucesso!</strong> Conta criada. Faça o login agora.
             </div>
 
-            <button class="google-btn">
+            <!-- Mensagens de erro do cadastro e do Google (texto preenchido pelo script abaixo) -->
+            <div class="alert-box danger" id="authError" role="alert"></div>
+
+            <!-- Quando o Google está configurado no servidor, o botão oficial do Google
+                 aparece no lugar deste (o Google exige o botão dele para o login em popup). -->
+            <button type="button" class="google-btn" id="googleBtn">
                 <img src="https://www.google.com/favicon.ico" alt="Google"> Continuar com Google
             </button>
+            <div id="googleBtnOficial" class="google-oficial"></div>
             <div class="divider">ou</div>
 
             <div class="form-section" id="form-login">
@@ -1038,13 +1045,13 @@
             <div class="form-section" id="form-signup">
                 <form action="/cadastrar" method="POST">
                     <div class="form-group">
-                        <input type="text" class="form-input" name="nome" placeholder="Seu nome completo" required>
+                        <input type="text" class="form-input" name="nome" placeholder="Seu nome completo" maxlength="100" required>
                     </div>
                     <div class="form-group">
-                        <input type="email" class="form-input" name="email" placeholder="Seu e-mail principal" required>
+                        <input type="email" class="form-input" name="email" placeholder="Seu e-mail principal" maxlength="254" required>
                     </div>
                     <div class="form-group">
-                        <input type="password" class="form-input" name="senha" placeholder="Crie uma senha forte" required>
+                        <input type="password" class="form-input" name="senha" placeholder="Crie uma senha forte (mín. 6 caracteres)" minlength="6" maxlength="72" required>
                     </div>
                     <button type="submit" class="btn-submit">Criar minha conta</button>
                 </form>
@@ -1064,6 +1071,17 @@
             window.history.replaceState({}, document.title, "/");
             document.getElementById('loginError').style.display = 'none';
             document.getElementById('signupSuccess').style.display = 'none';
+            esconderErro();
+        }
+
+        function mostrarErro(texto) {
+            const el = document.getElementById('authError');
+            el.textContent = texto; // textContent: nunca interpreta HTML
+            el.style.display = 'block';
+        }
+
+        function esconderErro() {
+            document.getElementById('authError').style.display = 'none';
         }
 
         function switchTab(tab) {
@@ -1074,16 +1092,88 @@
             document.getElementById('form-' + tab).classList.add('active');
         }
 
-        // Monitora respostas enviadas via URL (?erro=1 ou ?cadastro=sucesso)
+        // Monitora respostas enviadas via URL (?erro=1, ?erro=servidor, ?erro_cadastro=CODIGO ou ?cadastro=sucesso)
+        // As mensagens ficam fixas aqui: o texto da URL nunca é mostrado na tela.
+        const MENSAGENS_CADASTRO = {
+            EMAIL_EM_USO: 'Este e-mail já está cadastrado. Faça login.',
+            EMAIL_INVALIDO: 'Informe um e-mail válido.',
+            NOME_INVALIDO: 'Informe seu nome (até 100 caracteres).',
+            SENHA_INVALIDA: 'A senha precisa ter entre 6 e 72 caracteres.',
+            ERRO_SERVIDOR: 'Erro no servidor. Tente novamente em instantes.',
+        };
         const urlParams = new URLSearchParams(window.location.search);
-        if (urlParams.has('erro')) {
+        if (urlParams.get('erro') === 'servidor') {
+            openModal('login');
+            mostrarErro('Erro no servidor. Tente novamente em instantes.');
+        } else if (urlParams.has('erro')) {
             openModal('login');
             document.getElementById('loginError').style.display = 'block';
+        }
+        if (urlParams.has('erro_cadastro')) {
+            const codigo = urlParams.get('erro_cadastro');
+            // E-mail já cadastrado: a ação útil é entrar, então abre na aba de login
+            openModal(codigo === 'EMAIL_EM_USO' ? 'login' : 'signup');
+            mostrarErro(MENSAGENS_CADASTRO[codigo] || MENSAGENS_CADASTRO.ERRO_SERVIDOR);
         }
         if (urlParams.get('cadastro') === 'sucesso') {
             openModal('login'); // Abre direto na tela de login para ele testar o acesso
             document.getElementById('signupSuccess').style.display = 'block';
         }
+
+        // ---------------------------------------------------------
+        // Login com Google (Google Identity Services)
+        // O Client ID vem do servidor (/api/config). Sem ele, o botão avisa que
+        // o login com Google não está configurado, em vez de não fazer nada.
+        // ---------------------------------------------------------
+        document.getElementById('googleBtn').addEventListener('click', () => {
+            mostrarErro('O login com Google ainda não foi configurado no servidor. Use e-mail e senha.');
+        });
+
+        async function entrarComGoogle(resposta) {
+            esconderErro();
+            try {
+                const resp = await fetch('/auth/google', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ credential: resposta.credential }),
+                });
+                const data = await resp.json().catch(() => null);
+                if (!resp.ok || !data || !data.ok) {
+                    throw new Error((data && data.erro) || 'Não foi possível entrar com o Google.');
+                }
+                window.location.href = data.redirect || '/index.html';
+            } catch (err) {
+                mostrarErro(err.message);
+            }
+        }
+
+        (async function iniciarGoogle() {
+            try {
+                const cfg = await fetch('/api/config').then((r) => r.json());
+                const clientId = cfg && cfg.google && cfg.google.webClientId;
+                if (!clientId) return;
+
+                await new Promise((resolve, reject) => {
+                    const s = document.createElement('script');
+                    s.src = 'https://accounts.google.com/gsi/client';
+                    s.async = true;
+                    s.onload = resolve;
+                    s.onerror = reject;
+                    document.head.appendChild(s);
+                });
+
+                google.accounts.id.initialize({ client_id: clientId, callback: entrarComGoogle, ux_mode: 'popup' });
+                google.accounts.id.renderButton(document.getElementById('googleBtnOficial'), {
+                    theme: 'outline', size: 'large', shape: 'rectangular',
+                    text: 'continue_with', locale: 'pt-BR', width: 345,
+                });
+                document.getElementById('googleBtn').style.display = 'none';
+                document.getElementById('googleBtnOficial').style.display = 'flex';
+            } catch (e) {
+                // Sem internet ou script do Google bloqueado: mantém o botão padrão com o aviso
+            }
+        })();
     </script>
 
     <div vw class="enabled">

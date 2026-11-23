@@ -1,0 +1,89 @@
+-- canais_youtube definição
+
+CREATE TABLE canais_youtube (
+    id_canal INTEGER PRIMARY KEY AUTOINCREMENT,
+    url_canal TEXT UNIQUE NOT NULL,
+    titulo_canal TEXT NOT NULL,
+    descricao_canal TEXT,
+    foto_perfil TEXT,
+    total_inscritos INTEGER DEFAULT 0,
+    total_visualizacoes INTEGER DEFAULT 0,
+    data_atualizacao DATETIME
+);
+
+
+-- usuarios definição
+
+CREATE TABLE usuarios (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nome TEXT NOT NULL,
+    email TEXT UNIQUE NOT NULL,
+    senha TEXT NOT NULL,
+    criacao DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+
+-- conversas definição
+
+CREATE TABLE conversas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    usuario_id INTEGER,
+    titulo TEXT NOT NULL,
+    criacao DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+);
+
+
+-- mensagens definição
+
+CREATE TABLE mensagens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    conversa_id INTEGER,
+    dados_conversa TEXT NOT NULL, -- Guardado como formato JSON/Text
+    tokens INTEGER,
+    criacao DATETIME,
+    FOREIGN KEY (conversa_id) REFERENCES conversas(id) ON DELETE CASCADE
+);
+
+
+-- videos_youtube definição
+
+CREATE TABLE videos_youtube (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id_canal INTEGER NOT NULL,
+    titulo_video TEXT,
+    visualizacoes INTEGER DEFAULT 0,
+    duracao TEXT,
+    data_publicacao TEXT,
+    data_criacao DATETIME,
+    FOREIGN KEY (id_canal) REFERENCES canais_youtube(id_canal) ON DELETE CASCADE
+);
+
+-- =====================================================================
+-- ALTERAÇÕES (10/11) - aplicadas automaticamente por backend/src/config/db.js
+-- Bancos antigos recebem as colunas novas via ALTER TABLE, sem perder dados.
+-- =====================================================================
+
+-- usuarios: login com Google
+ALTER TABLE usuarios ADD COLUMN google_id TEXT;
+CREATE UNIQUE INDEX idx_usuarios_google_id ON usuarios(google_id) WHERE google_id IS NOT NULL;
+
+-- conversas: canal usado e memória da conversa no Dify
+ALTER TABLE conversas ADD COLUMN link_canal TEXT;
+ALTER TABLE conversas ADD COLUMN dify_conversation_id TEXT;
+
+-- sessoes definição (sessões do site; antes ficavam na memória do servidor)
+CREATE TABLE sessoes (
+    sid TEXT PRIMARY KEY,
+    dados TEXT NOT NULL,
+    expira INTEGER NOT NULL   -- timestamp em milissegundos
+);
+
+-- tokens_api definição (login do aplicativo mobile; guarda só o hash SHA-256 do token)
+CREATE TABLE tokens_api (
+    token_hash TEXT PRIMARY KEY,
+    usuario_id INTEGER NOT NULL,
+    criacao DATETIME DEFAULT CURRENT_TIMESTAMP,
+    expira INTEGER NOT NULL,  -- timestamp em milissegundos (30 dias)
+    FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+);
