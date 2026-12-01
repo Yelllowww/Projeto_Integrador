@@ -1,0 +1,33 @@
+# Configuração do site VidWise no Render (https://render.com) — plano gratuito.
+# No Render: New > Blueprint > escolha este repositório. Ele lê este arquivo.
+#
+# ATENÇÃO (plano gratuito): o banco SQLite fica no disco temporário do Render.
+# Contas, histórico e canais analisados SOMEM quando o site "dorme" (15 min sem acesso),
+# reinicia ou recebe um deploy novo. O primeiro acesso depois de dormir leva ~1 minuto.
+services:
+  - type: web
+    name: vidwise
+    runtime: node
+    plan: free
+    branch: apresentacao-mobile
+    buildCommand: cd backend && npm ci
+    startCommand: cd backend && npm start
+    healthCheckPath: /homepage.html
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Gerado pelo próprio Render (segredo das sessões de login)
+      - key: SESSION_SECRET
+        generateValue: true
+      # Os valores abaixo são pedidos na hora de criar o Blueprint (copie do backend/.env).
+      # Nunca coloque as chaves neste arquivo: ele vai para o GitHub.
+      - key: APIFY_TOKEN
+        sync: false
+      - key: DIFY_API_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_ANDROID_CLIENT_ID
+        sync: false
+      - key: GOOGLE_IOS_CLIENT_ID
+        sync: false
