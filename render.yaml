@@ -10,7 +10,9 @@ services:
     runtime: node
     plan: free
     branch: apresentacao-mobile
-    buildCommand: cd backend && npm ci
+    # O sqlite3 baixado pronto exige GLIBC 2.38, mais nova que a do Render
+    # ("GLIBC_2.38 not found"). Por isso ele é recompilado aqui, no próprio servidor.
+    buildCommand: cd backend && npm ci && npm rebuild sqlite3 --build-from-source
     startCommand: cd backend && npm start
     healthCheckPath: /homepage.html
     envVars:
