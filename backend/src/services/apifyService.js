@@ -17,13 +17,15 @@ class ErroRaspagem extends Error {
 function validarUrlCanal(entrada) {
     let u;
     try {
-        u = new URL(String(entrada || '').trim());
+        // typeof: antes uma lista ["https://..."] virava texto pelo String() e passava
+        if (typeof entrada !== 'string') throw new Error('não é texto');
+        u = new URL(entrada.trim());
     } catch (e) {
         throw new ErroRaspagem('URL_INVALIDA', 'Cole o link completo do canal, por exemplo https://www.youtube.com/@nomedocanal', 400);
     }
     const hostsOk = ['youtube.com', 'www.youtube.com', 'm.youtube.com'];
     const base = u.pathname.match(/^\/(@[^/]+|channel\/[^/]+|c\/[^/]+|user\/[^/]+)/);
-    if (!hostsOk.includes(u.hostname) || !base) {
+    if (!['http:', 'https:'].includes(u.protocol) || !hostsOk.includes(u.hostname) || !base) {
         throw new ErroRaspagem('URL_INVALIDA', 'O link precisa ser de um canal do YouTube (ex.: https://www.youtube.com/@nomedocanal). Links de vídeo não funcionam.', 400);
     }
     return 'https://www.youtube.com/' + base[1];

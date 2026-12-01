@@ -116,7 +116,9 @@ app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
     res.status(status).json({
         ok: false,
-        erro: status === 400 ? 'Requisição inválida.' : 'Erro no servidor. Tente novamente em instantes.',
+        erro: status === 400 ? 'Requisição inválida.'
+            : status === 413 ? 'O conteúdo enviado é grande demais.'
+            : 'Erro no servidor. Tente novamente em instantes.',
     });
 });
 

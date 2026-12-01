@@ -177,7 +177,18 @@ export async function entrarComPerfilGoogle(perfil: { id: string; email: string;
 // ---------------------------------------------------------------------
 // Canais analisados
 // ---------------------------------------------------------------------
-export async function salvarAnalise(url: string, canal: CanalInfo, videos: Video[]) {
+// Uma análise salva de cada vez: o withTransactionAsync do expo-sqlite faz BEGIN/COMMIT na
+// mesma conexão, então duas ao mesmo tempo davam "cannot start a transaction within a
+// transaction" — e o ROLLBACK da segunda desfazia a primeira.
+let filaAnalises: Promise<unknown> = Promise.resolve();
+
+export function salvarAnalise(url: string, canal: CanalInfo, videos: Video[]): Promise<void> {
+  const tarefa = filaAnalises.then(() => gravarAnalise(url, canal, videos));
+  filaAnalises = tarefa.catch(() => {});
+  return tarefa;
+}
+
+async function gravarAnalise(url: string, canal: CanalInfo, videos: Video[]) {
   const db = await banco();
   await db.withTransactionAsync(async () => {
     await db.runAsync(
@@ -209,6 +220,34 @@ export async function salvarAnalise(url: string, canal: CanalInfo, videos: Video
       );
     }
   });
+}
+
+// Análise já salva no aparelho (para reabrir o painel sem chamar o Apify de novo)
+export async function carregarAnalise(url: string): Promise<{ channel: CanalInfo; videos: Video[] } | null> {
+  const db = await banco();
+  const c = await db.getFirstAsync<{
+    id_canal: number;
+    titulo_canal: string;
+    descricao_canal: string | null;
+    foto_perfil: string | null;
+    total_inscritos: number | null;
+    total_visualizacoes: number | null;
+  }>('SELECT * FROM canais_youtube WHERE url_canal = ?', url);
+  if (!c) return null;
+  const vs = await db.getAllAsync<{ titulo_video: string | null; visualizacoes: number | null; duracao: string | null; data_publicacao: string | null }>(
+    'SELECT titulo_video, visualizacoes, duracao, data_publicacao FROM videos_youtube WHERE id_canal = ? ORDER BY id ASC',
+    c.id_canal
+  );
+  return {
+    channel: {
+      title: c.titulo_canal,
+      description: c.descricao_canal || '',
+      avatarUrl: c.foto_perfil || '',
+      subscribers: c.total_inscritos || 0,
+      channelTotalViews: c.total_visualizacoes || 0,
+    },
+    videos: vs.map((v) => ({ title: v.titulo_video || 'Sem título', viewCount: v.visualizacoes || 0, duration: v.duracao || '-', date: v.data_publicacao || '-' })),
+  };
 }
 
 // Contexto que a IA recebe sobre o canal (mesma consulta do backend: até 15 linhas)

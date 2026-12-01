@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { BarraProgresso, CabecalhoCartao, Cartao } from './ui';
-import { generoData, insights, regioes } from '@/lib/dadosExemplo';
+import { CabecalhoCartao, Cartao } from './ui';
 import { cores, espaco, fontes, raio } from '@/lib/theme';
 import type { Cartao as CartaoDados, CanalExibido, VideoExibido } from '@/context/PainelContext';
 
 // Blocos do painel (index.html): cabeçalho do canal, cartões de métrica,
-// abas, dados demográficos, lista de vídeos e regiões.
+// abas e lista de vídeos.
 
 export function IconePlay({ tamanho = 16, cor = cores.text }: { tamanho?: number; cor?: string }) {
   return (
@@ -38,8 +37,10 @@ export function CartaoCanal({ canal }: { canal: CanalExibido }) {
   return (
     <Cartao>
       <View style={estilos.canalTopo}>
-        <View style={estilos.avatar}>
-          {temFoto ? (
+        <View style={[estilos.avatar, canal.vazio && estilos.avatarVazio]}>
+          {canal.vazio ? (
+            <IconePlay tamanho={26} cor="#9ca3af" />
+          ) : temFoto ? (
             <Image source={{ uri: canal.avatarUrl }} style={estilos.avatarImg} onError={() => setFalhou(true)} accessibilityLabel="Foto do canal" />
           ) : (
             <Text style={estilos.avatarTexto}>{iniciais(canal.titulo)}</Text>
@@ -49,9 +50,11 @@ export function CartaoCanal({ canal }: { canal: CanalExibido }) {
           <Text style={estilos.canalNome} numberOfLines={2}>
             {canal.titulo}
           </Text>
-          <View style={estilos.badge}>
-            <Text style={estilos.badgeTexto}>Ativo</Text>
-          </View>
+          {canal.vazio ? null : (
+            <View style={estilos.badge}>
+              <Text style={estilos.badgeTexto}>Ativo</Text>
+            </View>
+          )}
         </View>
       </View>
       <Text style={estilos.canalDescricao} numberOfLines={4}>
@@ -85,10 +88,7 @@ export function GradeMetricas({ cartoes }: { cartoes: CartaoDados[] }) {
 }
 
 export const ABAS = [
-  { id: 'overview', titulo: 'Visão Geral' },
-  { id: 'audience', titulo: 'Audiência' },
   { id: 'content', titulo: 'Conteúdo' },
-  { id: 'geography', titulo: 'Geografia' },
   { id: 'assistant', titulo: 'Assistente IA' },
 ] as const;
 
@@ -115,36 +115,22 @@ export function Abas({ ativa, onTrocar }: { ativa: IdAba; onTrocar: (id: IdAba) 
   );
 }
 
-export function DadosDemograficos() {
-  return (
-    <Cartao>
-      <CabecalhoCartao titulo="Dados Demográficos" subtitulo="Informações detalhadas da audiência" />
-      {generoData.map((g) => (
-        <View key={g.label} style={estilos.demoItem}>
-          <View style={estilos.linhaRotulo}>
-            <Text style={estilos.rotulo}>{g.label}</Text>
-            <Text style={estilos.rotulo}>{g.value}%</Text>
-          </View>
-          <BarraProgresso valor={g.value} />
-        </View>
-      ))}
-      <View style={estilos.insights}>
-        {insights.map((i) => (
-          <Text key={i} style={estilos.insight}>
-            {i}
-          </Text>
-        ))}
-      </View>
-    </Cartao>
-  );
-}
-
-export function ListaVideos({ titulo, subtitulo, videos }: { titulo: string; subtitulo: string; videos: VideoExibido[] }) {
+export function ListaVideos({
+  titulo,
+  subtitulo,
+  videos,
+  vazioTexto = 'Nenhum vídeo encontrado para este canal.',
+}: {
+  titulo: string;
+  subtitulo: string;
+  videos: VideoExibido[];
+  vazioTexto?: string;
+}) {
   return (
     <Cartao>
       <CabecalhoCartao titulo={titulo} subtitulo={subtitulo} />
       {videos.length === 0 ? (
-        <Text style={estilos.rotulo}>Nenhum vídeo encontrado para este canal.</Text>
+        <Text style={estilos.rotulo}>{vazioTexto}</Text>
       ) : (
         videos.map((v, i) => (
           <View key={`${i}-${v.titulo}`} style={estilos.video}>
@@ -173,23 +159,6 @@ export function ListaVideos({ titulo, subtitulo, videos }: { titulo: string; sub
   );
 }
 
-export function Regioes() {
-  return (
-    <Cartao>
-      <CabecalhoCartao titulo="Principais Regiões" subtitulo="Distribuição geográfica da audiência" />
-      {regioes.map((r) => (
-        <View key={r.nome} style={estilos.demoItem}>
-          <View style={estilos.linhaRotulo}>
-            <Text style={estilos.rotulo}>{r.nome}</Text>
-            <Text style={estilos.rotulo}>{r.value}%</Text>
-          </View>
-          <BarraProgresso valor={r.value} />
-        </View>
-      ))}
-    </Cartao>
-  );
-}
-
 const estilos = StyleSheet.create({
   flex: { flex: 1 },
   canalTopo: { flexDirection: 'row', alignItems: 'center', gap: espaco.md },
@@ -202,6 +171,7 @@ const estilos = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  avatarVazio: { backgroundColor: '#e5e7eb' },
   avatarImg: { width: '100%', height: '100%' },
   avatarTexto: { color: '#fff', fontFamily: fontes.bodyBold, fontSize: 22 },
   canalNome: { fontFamily: fontes.heading, fontSize: 22, color: cores.text },
@@ -230,11 +200,7 @@ const estilos = StyleSheet.create({
   abaTexto: { fontFamily: fontes.bodyMedium, fontSize: 14, color: cores.textMuted },
   abaTextoAtiva: { color: '#fff' },
 
-  demoItem: { marginBottom: espaco.md },
-  linhaRotulo: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
   rotulo: { fontFamily: fontes.body, fontSize: 14, color: cores.text },
-  insights: { marginTop: espaco.sm, paddingTop: espaco.md, borderTopWidth: 1, borderTopColor: cores.border, gap: 8 },
-  insight: { fontFamily: fontes.body, fontSize: 14, color: cores.text },
 
   video: {
     flexDirection: 'row',

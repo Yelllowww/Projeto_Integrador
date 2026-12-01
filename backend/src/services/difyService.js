@@ -63,8 +63,22 @@ function perguntarSemContexto(pergunta, opcoes = {}) {
     return chamarDify({ pergunta, ...opcoes });
 }
 
+// O app do Dify aceita no máximo 60 caracteres na variável "link" (configurado lá no Dify).
+// Links maiores (ex.: /c/NomeComprido, ou @ com acento, que vira %C3%A3) faziam o Dify
+// recusar a pergunta. O link serve só de referência: os dados reais vão em "dados_canal".
+const LINK_MAX_DIFY = 60;
+function linkParaDify(link) {
+    let texto = String(link || '');
+    try {
+        texto = decodeURIComponent(texto);
+    } catch (e) {
+        /* link com % solto: usa como veio */
+    }
+    return texto.slice(0, LINK_MAX_DIFY);
+}
+
 function perguntarComContexto(pergunta, link, dadosCanal, opcoes = {}) {
-    return chamarDify({ pergunta, inputs: { link, dados_canal: dadosCanal }, ...opcoes });
+    return chamarDify({ pergunta, inputs: { link: linkParaDify(link), dados_canal: dadosCanal }, ...opcoes });
 }
 
 module.exports = { perguntarSemContexto, perguntarComContexto, ErroDify };

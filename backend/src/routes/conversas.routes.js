@@ -72,6 +72,9 @@ router.post('/conversas/nova', verificarAutenticacao, async (req, res) => {
             [req.usuarioId, novoTitulo, linkCanal, difyId]
         );
 
+        // Site: lembra a conversa em andamento para o chat voltar depois de um F5
+        if (req.session && req.session.logado) req.session.conversaAtual = resultado.rows[0].id;
+
         res.json({ ok: true, conversa: resultado.rows[0] });
     } catch (err) {
         erroServidor(res, 'criar conversa', err);
@@ -175,6 +178,7 @@ router.delete('/conversa/:id', verificarAutenticacao, async (req, res) => {
         }
 
         await pool.query('DELETE FROM conversas WHERE id = $1', [id]);
+        if (req.session && req.session.conversaAtual === id) req.session.conversaAtual = null;
 
         res.json({ ok: true, mensagem: "Conversa deletada com sucesso" });
     } catch (err) {

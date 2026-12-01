@@ -29,8 +29,9 @@ function publico(usuario) {
 // Antes o /cadastrar aceitava e-mail vazio, sem senha (quebrava no bcrypt) etc.,
 // porque só o HTML conferia os campos.
 function validarCadastro({ nome, email, senha } = {}) {
-    const nomeLimpo = String(nome || '').trim();
-    const emailLimpo = normalizarEmail(email);
+    // Só aceita texto: antes um objeto virava o nome "[object Object]" pelo String()
+    const nomeLimpo = typeof nome === 'string' ? nome.trim() : '';
+    const emailLimpo = typeof email === 'string' ? normalizarEmail(email) : '';
 
     if (!nomeLimpo || nomeLimpo.length > NOME_MAX) {
         throw new ErroUsuario('NOME_INVALIDO', `Informe seu nome (até ${NOME_MAX} caracteres).`);

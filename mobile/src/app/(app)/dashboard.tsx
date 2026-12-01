@@ -5,8 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/AuthContext';
 import { usePainel } from '@/context/PainelContext';
 import { Botao, CabecalhoCartao, Cartao, CampoTexto } from '@/components/ui';
-import { Abas, CartaoCanal, DadosDemograficos, GradeMetricas, IconeChat, IconePlay, ListaVideos, Regioes, type IdAba } from '@/components/Painel';
-import { GraficoCrescimento, GraficoHorarios, GraficoIdade } from '@/components/Graficos';
+import { Abas, CartaoCanal, GradeMetricas, IconeChat, IconePlay, ListaVideos, type IdAba } from '@/components/Painel';
 import { Chat } from '@/components/Chat';
 import { confirmar } from '@/components/Dialogos';
 import { analisarCanal } from '@/lib/servicos';
@@ -23,7 +22,7 @@ export default function Dashboard() {
   const [url, setUrl] = useState('');
   const [analisando, setAnalisando] = useState(false);
   const [erroAnalise, setErroAnalise] = useState('');
-  const [aba, setAba] = useState<IdAba>('overview');
+  const [aba, setAba] = useState<IdAba>('content');
 
   const scroll = useRef<ScrollViewInstance>(null);
   const posicaoAbas = useRef(0);
@@ -125,32 +124,14 @@ export default function Dashboard() {
             <Abas ativa={aba} onTrocar={setAba} />
           </View>
 
-          {aba === 'overview' && (
-            <>
-              <Cartao>
-                <CabecalhoCartao titulo="Crescimento Mensal" subtitulo="Visualizações e inscritos nos últimos 6 meses" />
-                <GraficoCrescimento />
-              </Cartao>
-              <Cartao>
-                <CabecalhoCartao titulo="Horários de Pico" subtitulo="Engajamento por horário do dia" />
-                <GraficoHorarios />
-              </Cartao>
-            </>
+          {aba === 'content' && (
+            <ListaVideos
+              titulo={painel.tituloVideos}
+              subtitulo={painel.subtituloVideos}
+              videos={painel.videos}
+              vazioTexto={painel.canalAtual ? undefined : 'Analise um canal para ver os vídeos com melhor performance.'}
+            />
           )}
-
-          {aba === 'audience' && (
-            <>
-              <Cartao>
-                <CabecalhoCartao titulo="Faixa Etária" subtitulo="Distribuição da audiência por idade" />
-                <GraficoIdade />
-              </Cartao>
-              <DadosDemograficos />
-            </>
-          )}
-
-          {aba === 'content' && <ListaVideos titulo={painel.tituloVideos} subtitulo={painel.subtituloVideos} videos={painel.videos} />}
-
-          {aba === 'geography' && <Regioes />}
 
           {aba === 'assistant' && (
             <Cartao>

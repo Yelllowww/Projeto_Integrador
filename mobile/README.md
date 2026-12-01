@@ -19,12 +19,13 @@ do backend nem de servidor.
 |---|---|---|
 | Boas-vindas | `homepage.html` | `src/app/welcome.tsx` |
 | Entrar / Criar conta / Google | modal da homepage | `src/app/auth.tsx` |
-| Painel: busca, canal, métricas, abas, gráficos, assistente | `index.html` + `js/app.js` | `src/app/(app)/dashboard.tsx` |
+| Painel: busca, canal, métricas, vídeos, assistente | `index.html` + `js/app.js` | `src/app/(app)/dashboard.tsx` |
 | Histórico de conversas | *novo* | `src/app/(app)/historico.tsx` |
 | Conversa (ler e continuar) | *novo* | `src/app/(app)/conversa/[id].tsx` |
 
-Os gráficos de crescimento, horários de pico, faixa etária, gênero e geografia usam os
-mesmos **dados de exemplo do site** (`src/lib/dadosExemplo.ts`).
+O painel mostra só dados reais do canal analisado. Os gráficos de crescimento, horários
+de pico, faixa etária, gênero e geografia foram removidos (no site e no app): eram dados
+de exemplo, porque o scraper não fornece essas informações.
 
 ## Configuração
 

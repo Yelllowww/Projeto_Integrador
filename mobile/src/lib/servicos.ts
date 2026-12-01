@@ -103,6 +103,20 @@ interface PerguntaIa {
   conversationId?: string | null;
 }
 
+// O app do Dify aceita no máximo 60 caracteres na variável "link" (configurado lá no Dify).
+// Links maiores (ex.: /c/NomeComprido, ou @ com acento colado do navegador, que vira %C3%A3)
+// faziam o Dify recusar a pergunta. O link é só referência: os dados vão em "dados_canal".
+const LINK_MAX_DIFY = 60;
+function linkParaDify(link: string): string {
+  let texto = link;
+  try {
+    texto = decodeURIComponent(link);
+  } catch {
+    /* link com % solto: usa como veio */
+  }
+  return texto.slice(0, LINK_MAX_DIFY);
+}
+
 async function postarDify(payload: Record<string, unknown>) {
   return http('POST', DIFY_URL, {
     headers: { Authorization: `Bearer ${DIFY_API_KEY}` },
@@ -121,7 +135,7 @@ export async function perguntarIa({ pergunta, usuarioId, link, dadosCanal, conve
 
   const payload: Record<string, unknown> = {
     // com canal: a IA responde com os dados dele; sem canal: conversa livre
-    inputs: link ? { link, dados_canal: dadosCanal || 'Nenhum dado encontrado no banco.' } : {},
+    inputs: link ? { link: linkParaDify(link), dados_canal: dadosCanal || 'Nenhum dado encontrado no banco.' } : {},
     query: pergunta,
     response_mode: 'blocking',
     user: `vidwise-${usuarioId}`,

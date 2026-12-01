@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { Botao } from '@/components/ui';
-import { recursos } from '@/lib/dadosExemplo';
+import { recursos } from '@/lib/conteudoBoasVindas';
 import { cores, espaco, fontes, raio, sombra } from '@/lib/theme';
 
 // Landing page (homepage.html) adaptada para o celular.

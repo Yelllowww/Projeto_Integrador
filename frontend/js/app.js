@@ -1,42 +1,32 @@
-// Dados mockados
-const metricsData = [
-  { name: "Jan", views: 45000, subscribers: 1200 },
-  { name: "Fev", views: 52000, subscribers: 1800 },
-  { name: "Mar", views: 48000, subscribers: 1500 },
-  { name: "Abr", views: 61000, subscribers: 2200 },
-  { name: "Mai", views: 55000, subscribers: 1900 },
-  { name: "Jun", views: 67000, subscribers: 2800 },
-]
-
-const peakHours = [
-  { hour: "06:00", engagement: 15 },
-  { hour: "09:00", engagement: 35 },
-  { hour: "12:00", engagement: 60 },
-  { hour: "15:00", engagement: 45 },
-  { hour: "18:00", engagement: 85 },
-  { hour: "21:00", engagement: 95 },
-  { hour: "00:00", engagement: 25 },
-]
-
-const audienceData = [
-  { name: "18-24", value: 35 },
-  { name: "25-34", value: 45 },
-  { name: "35-44", value: 15 },
-  { name: "45+", value: 5 },
-]
-
-const Chart = window.Chart // Supondo que Chart.js esteja disponível globalmente
-
-Chart.defaults.color = "#94a3b8"
-Chart.defaults.borderColor = "#334155"
-
 // Inicialização
 document.addEventListener("DOMContentLoaded", () => {
   initializeTabs()
-  initializeCharts()
   initializeAnalyzeButton()
   initializeChat()
+  restaurarPainel()
 })
+
+// Depois de um F5, volta o último canal analisado e a conversa em andamento.
+// Os dados vêm do banco do servidor: não chama o Apify nem o Dify de novo.
+async function restaurarPainel() {
+  try {
+    const resp = await fetch("/painel/estado", { credentials: "same-origin" })
+    if (!resp.ok) return
+    const estado = await resp.json()
+    // Se o usuário já começou a analisar outro canal enquanto isto carregava, não sobrescreve
+    if (canalAtual) return
+    if (estado.channel) updateChannelData(estado.url, estado.channel, estado.videos || [])
+    if (estado.conversa) {
+      conversaAtualId = estado.conversa.id
+      estado.conversa.mensagens.forEach((m) => {
+        if (m.pergunta) adicionarMensagem("user", m.pergunta)
+        if (m.resposta) adicionarMensagem("bot", m.resposta)
+      })
+    }
+  } catch (e) {
+    /* sem estado salvo ou sem conexão: o painel começa vazio, como antes */
+  }
+}
 
 // Sistema de Tabs
 function initializeTabs() {
@@ -55,135 +45,6 @@ function initializeTabs() {
       trigger.classList.add("active")
       document.getElementById(targetTab).classList.add("active")
     })
-  })
-}
-
-// Inicialização dos gráficos
-function initializeCharts() {
-  createGrowthChart()
-  createPeakHoursChart()
-  createAgeChart()
-}
-
-// Gráfico de crescimento mensal
-function createGrowthChart() {
-  const ctx = document.getElementById("growthChart").getContext("2d")
-
-  new Chart(ctx, {
-    type: "bar",
-    data: {
-      labels: metricsData.map((d) => d.name),
-      datasets: [
-        {
-          label: "Visualizações",
-          data: metricsData.map((d) => d.views),
-          backgroundColor: "#374151",
-          borderRadius: 4,
-        },
-        {
-          label: "Inscritos",
-          data: metricsData.map((d) => d.subscribers),
-          backgroundColor: "#6b7280",
-          borderRadius: 4,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: {
-          position: "top",
-        },
-      },
-      scales: {
-        y: {
-          beginAtZero: true,
-          grid: {
-            color: "#334155",
-          },
-        },
-        x: {
-          grid: {
-            color: "#334155",
-          },
-        },
-      },
-    },
-  })
-}
-
-// Gráfico de horários de pico
-function createPeakHoursChart() {
-  const ctx = document.getElementById("peakHoursChart").getContext("2d")
-
-  new Chart(ctx, {
-    type: "line",
-    data: {
-      labels: peakHours.map((d) => d.hour),
-      datasets: [
-        {
-          label: "Engajamento (%)",
-          data: peakHours.map((d) => d.engagement),
-          borderColor: "#1f2937",
-          backgroundColor: "rgba(31, 41, 55, 0.1)",
-          borderWidth: 3,
-          fill: true,
-          tension: 0.4,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: {
-          position: "top",
-        },
-      },
-      scales: {
-        y: {
-          beginAtZero: true,
-          max: 100,
-          grid: {
-            color: "#334155",
-          },
-        },
-        x: {
-          grid: {
-            color: "#334155",
-          },
-        },
-      },
-    },
-  })
-}
-
-// Gráfico de faixa etária
-function createAgeChart() {
-  const ctx = document.getElementById("ageChart").getContext("2d")
-
-  new Chart(ctx, {
-    type: "doughnut",
-    data: {
-      labels: audienceData.map((d) => d.name),
-      datasets: [
-        {
-          data: audienceData.map((d) => d.value),
-          backgroundColor: ["#1f2937", "#374151", "#4b5563", "#6b7280"],
-          borderWidth: 0,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: {
-          position: "bottom",
-        },
-      },
-    },
   })
 }
 
@@ -282,16 +143,16 @@ function mostrarErroAnalise(msg) {
 }
 
 // Preenche cabeçalho, cartões e lista de vídeos com os dados reais do canal.
-// Os gráficos de crescimento, horários, faixa etária e geografia continuam de exemplo,
-// porque o scraper não fornece esses dados.
+// (Os gráficos de crescimento, horários, faixa etária, demografia e geografia foram
+// removidos: eram dados de exemplo, porque o scraper não fornece essas informações.)
 function updateChannelData(url, channel, videos) {
   canalAtual = { url, titulo: channel.title }
   conversaAtualId = null
+  document.querySelector(".status-badge").classList.remove("hidden")
 
   document.querySelector(".channel-name").textContent = channel.title
   document.querySelector(".channel-description").textContent = channel.description || "Sem descrição"
-  const avatar = document.querySelector(".avatar img")
-  if (channel.avatarUrl) avatar.src = channel.avatarUrl
+  mostrarFotoCanal(channel.avatarUrl)
 
   const stats = document.querySelectorAll(".channel-stats .stat span:last-child")
   stats[0].textContent = formatarNumero(channel.subscribers) + " inscritos"
@@ -316,11 +177,33 @@ function updateChannelData(url, channel, videos) {
   habilitarChat(channel.title)
 }
 
+// Foto do canal. Antes ela não aparecia: o servidor de imagens do YouTube responde
+// 429 quando o navegador informa de qual site veio o pedido (cabeçalho Referer).
+// O <img> agora tem referrerpolicy="no-referrer"; se mesmo assim falhar, volta o ícone padrão.
+let fotoPadrao = null
+function mostrarFotoCanal(url) {
+  const avatar = document.querySelector(".avatar img")
+  if (fotoPadrao === null) fotoPadrao = avatar.getAttribute("src")
+  avatar.referrerPolicy = "no-referrer"
+  avatar.onerror = () => {
+    avatar.onerror = null
+    avatar.src = fotoPadrao
+  }
+  avatar.src = url || fotoPadrao
+}
+
 function renderizarTopVideos(videos) {
   const lista = document.querySelector("#content .videos-list")
   document.querySelector("#content .card-header h3").textContent = "Vídeos com Melhor Performance"
   document.querySelector("#content .card-header p").textContent = "Top 4 vídeos por visualizações entre os analisados"
   lista.textContent = ""
+  if (!videos.length) {
+    const vazio = document.createElement("p")
+    vazio.className = "lista-vazia"
+    vazio.textContent = "Nenhum vídeo encontrado para este canal."
+    lista.appendChild(vazio)
+    return
+  }
 
   const top = [...videos].sort((a, b) => (Number(b.viewCount) || 0) - (Number(a.viewCount) || 0)).slice(0, 4)
   top.forEach((v, i) => {

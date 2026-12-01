@@ -522,3 +522,10 @@ body {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* Lista de vídeos antes da análise (ou canal sem vídeos) */
+.lista-vazia {
+  color: #6b7280;
+  font-size: 0.9rem;
+  padding: 1rem 0;
+}
