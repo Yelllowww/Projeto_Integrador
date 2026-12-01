@@ -26,7 +26,7 @@ if (iosUrlScheme) {
 const config: ExpoConfig = {
   name: 'VidWise',
   slug: 'vidwise',
-  version: '1.0.2',
+  version: '1.0.3',
   scheme: 'vidwise',
   orientation: 'portrait',
   icon: './assets/icon.png',
@@ -43,7 +43,7 @@ const config: ExpoConfig = {
     package: 'vidwise.ai.tool',
     // AUMENTE a cada envio ao Google Play (o Play recusa versionCode repetido).
     // 1 = versão enviada pelo projeto Flutter antigo.
-    versionCode: 3,
+    versionCode: 4,
     adaptiveIcon: {
       backgroundColor: '#ffffff',
       foregroundImage: './assets/android-icon-foreground.png',
